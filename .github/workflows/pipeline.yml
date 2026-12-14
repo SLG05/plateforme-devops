@@ -3,7 +3,9 @@ name: pipeline
 on:
   push:
     branches: [main]
-    paths: ["app/**"]              # seulement quand l'application change
+    paths:
+      - "app/**"                   # quand l'application change
+      - ".github/workflows/**"     # ou quand le pipeline lui-même change
 
 permissions:
   contents: write                  # pousser le commit du tag
@@ -30,7 +32,20 @@ jobs:
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
 
-      - name: Construire et pousser l'image
+      - name: Construire l'image (localement, pour le scan)
+        run: |
+          docker buildx build --platform linux/amd64 --load \
+            --build-arg VERSION=$TAG -t $IMAGE:$TAG app
+
+      - name: Scanner l'image (bloquant)
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ env.TAG }}
+          severity: HIGH,CRITICAL      # ne bloquer que sur ce qui est grave
+          ignore-unfixed: true         # ... et que l'on peut corriger
+          exit-code: "1"               # faire échouer le pipeline
+
+      - name: Pousser l'image (seulement si le scan est passé)
         run: |
           docker buildx build --platform linux/amd64,linux/arm64 \
             --build-arg VERSION=$TAG -t $IMAGE:$TAG --push app
