@@ -7,4 +7,4 @@ resources:
 images:
 - name: api
   newName: ghcr.io/slg05/plateforme-devops
-  newTag: 2b7ca03b
+  newTag: f9a0c903
